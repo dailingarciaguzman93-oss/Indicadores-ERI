@@ -72,14 +72,9 @@
                 <!-- Controles para actualizar -->
                 <div class="flex items-center gap-2 w-full sm:w-auto">
                     <!-- Botón Forzar Actualización Sheets -->
-                    <button id="btnSyncSheets" onclick="fetchGoogleSheetData()" class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-white font-medium text-xs py-2 px-3 rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 border border-slate-600">
-                        🔄 Sincronizar
+                    <button id="btnSyncSheets" onclick="fetchGoogleSheetData()" class="w-full sm:w-auto cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs py-2 px-4 rounded-lg shadow-sm transition flex items-center justify-center gap-2 border border-indigo-400">
+                        🔄 Sincronizar Datos
                     </button>
-                    <!-- Cargador Manual backup -->
-                    <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs py-2 px-3 rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 border border-indigo-500">
-                        📂 Cargar Local
-                        <input type="file" id="excelFile" class="hidden" accept=".xlsx, .xls, .csv">
-                    </label>
                 </div>
 
             </div>
@@ -359,8 +354,8 @@
         // Enlace publicado en formato Excel desde tu Google Drive Sheets
         const GOOGLE_SHEETS_XLSX_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSKpEq2Wr4ch4y4tbn0n5yyCgQyrm8QWNIveIpeAzC1eUmlleEzgAwK7fAEsgmolg/pub?output=xlsx";
 
-        // Datos locales de respaldo (offline-fallback) en caso de que falle la conexión cloud
-        let rawData = [{"FECHA": "2025-08-30", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 96, "UBIC INV": 96, "UBIC ACERT": 86, "OBSERV": 10, "UBIC VACIAS": 0, "ERI": 0.8958333333333333}, {"FECHA": "2025-09-30", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 234, "UBIC INV": 234, "UBIC ACERT": 180, "OBSERV": 54, "UBIC VACIAS": 0, "ERI": 0.7692307692307692}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 297, "UBIC ACERT": 292, "OBSERV": 5, "UBIC VACIAS": 135, "ERI": 0.9831649831649832}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 247, "UBIC INV": 247, "UBIC ACERT": 221, "OBSERV": 26, "UBIC VACIAS": 0, "ERI": 0.894736842105263}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 52, "UBIC ACERT": 51, "OBSERV": 1, "UBIC VACIAS": 176, "ERI": 0.9807692307692308}, {"FECHA": "2025-11-11", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 17, "UBIC ACERT": 15, "OBSERV": 2, "UBIC VACIAS": 19, "ERI": 0.8823529411764705}, {"FECHA": "2025-11-15", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 472, "UBIC ACERT": 467, "OBSERV": 5, "UBIC VACIAS": 392, "ERI": 0.989406779661017}, {"FECHA": "2025-11-18", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 50, "UBIC ACERT": 49, "OBSERV": 1, "UBIC VACIAS": 178, "ERI": 0.98}, {"FECHA": "2025-11-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 42, "UBIC ACERT": 41, "OBSERV": 1, "UBIC VACIAS": 30, "ERI": 0.976190476190476}, {"FECHA": "2025-11-27", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1052, "UBIC ACERT": 1047, "OBSERV": 5, "UBIC VACIAS": 388, "ERI": 0.9952471482889734}, {"FECHA": "2025-11-28", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1207, "UBIC ACERT": 1202, "OBSERV": 5, "UBIC VACIAS": 233, "ERI": 0.995857497928749}, {"FECHA": "2025-12-02", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 222, "UBIC ACERT": 219, "OBSERV": 3, "UBIC VACIAS": 66, "ERI": 0.9864864864864864}, {"FECHA": "2025-12-03", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 267, "UBIC ACERT": 261, "OBSERV": 6, "UBIC VACIAS": 165, "ERI": 0.9775280898876404}, {"FECHA": "2025-12-04", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 656, "UBIC ACERT": 654, "OBSERV": 2, "UBIC VACIAS": 208, "ERI": 0.9969512195121952}, {"FECHA": "2025-12-04", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 47, "UBIC ACERT": 46, "OBSERV": 1, "UBIC VACIAS": 181, "ERI": 0.9787234042553192}, {"FECHA": "2025-12-06", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 31, "OBSERV": 5, "UBIC VACIAS": 0, "ERI": 0.861111111111111}, {"FECHA": "2026-01-05", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 691, "UBIC ACERT": 686, "OBSERV": 5, "UBIC VACIAS": 173, "ERI": 0.9927641099855282}, {"FECHA": "2026-01-05", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1003, "UBIC ACERT": 994, "OBSERV": 9, "UBIC VACIAS": 437, "ERI": 0.9910269192422732}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 276, "UBIC ACERT": 273, "OBSERV": 3, "UBIC VACIAS": 156, "ERI": 0.9891304347826086}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 107, "UBIC ACERT": 107, "OBSERV": 0, "UBIC VACIAS": 121, "ERI": 1.0}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 24, "OBSERV": 12, "UBIC VACIAS": 0, "ERI": 0.6666666666666666}, {"FECHA": "2026-01-08", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 275, "UBIC ACERT": 271, "OBSERV": 4, "UBIC VACIAS": 13, "ERI": 0.9854545454545454}, {"FECHA": "2026-01-20", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 250, "UBIC ACERT": 247, "OBSERV": 3, "UBIC VACIAS": 182, "ERI": 0.988}, {"FECHA": "2026-01-26", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-01-26", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 70, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9722222222222222}, {"FECHA": "2026-02-02", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 33, "OBSERV": 3, "UBIC VACIAS": 0, "ERI": 0.9166666666666666}, {"FECHA": "2026-02-02", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 70, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9722222222222222}, {"FECHA": "2026-02-03", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 948, "UBIC ACERT": 946, "OBSERV": 2, "UBIC VACIAS": 492, "ERI": 0.9978902953586498}, {"FECHA": "2026-02-03", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1199, "UBIC ACERT": 1199, "OBSERV": 0, "UBIC VACIAS": 241, "ERI": 1.0}, {"FECHA": "2026-02-18", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 315, "UBIC ACERT": 309, "OBSERV": 6, "UBIC VACIAS": 117, "ERI": 0.9809523809523808}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 68, "OBSERV": 4, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 32, "UBIC ACERT": 30, "OBSERV": 2, "UBIC VACIAS": 4, "ERI": 0.9375}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 107, "UBIC ACERT": 106, "OBSERV": 1, "UBIC VACIAS": 121, "ERI": 0.9906542056074766}, {"FECHA": "2026-02-26", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1101, "UBIC ACERT": 1091, "OBSERV": 10, "UBIC VACIAS": 339, "ERI": 0.9909173478655768}, {"FECHA": "2026-02-26", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1273, "UBIC ACERT": 1271, "OBSERV": 2, "UBIC VACIAS": 167, "ERI": 0.9984289080911232}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 72, "OBSERV": 0, "UBIC VACIAS": 0, "ERI": 1.0}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 32, "UBIC ACERT": 32, "OBSERV": 0, "UBIC VACIAS": 4, "ERI": 1.0}, {"FECHA": "2026-03-12", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 568, "UBIC ACERT": 566, "OBSERV": 2, "UBIC VACIAS": 296, "ERI": 0.9964788732394366}, {"FECHA": "2026-03-19", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1107, "UBIC ACERT": 1105, "OBSERV": 2, "UBIC VACIAS": 333, "ERI": 0.998193315266486}, {"FECHA": "2026-03-21", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1222, "UBIC ACERT": 1221, "OBSERV": 1, "UBIC VACIAS": 218, "ERI": 0.9991816693944352}, {"FECHA": "2026-04-18", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 483, "UBIC ACERT": 483, "OBSERV": 0, "UBIC VACIAS": 381, "ERI": 1.0}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 15, "OBSERV": 3, "UBIC VACIAS": 18, "ERI": 0.8333333333333333}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 16, "UBIC ACERT": 16, "OBSERV": 0, "UBIC VACIAS": 20, "ERI": 1.0}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-04-27", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1055, "UBIC ACERT": 1051, "OBSERV": 4, "UBIC VACIAS": 385, "ERI": 0.9962085308056872}, {"FECHA": "2026-04-23", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1065, "UBIC ACERT": 1063, "OBSERV": 2, "UBIC VACIAS": 375, "ERI": 0.9981220657276996}, {"FECHA": "2026-05-06", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 245, "UBIC ACERT": 245, "OBSERV": 0, "UBIC VACIAS": 187, "ERI": 1.0}, {"FECHA": "2026-05-06", "TIPO DE MAT": "Bebidas", "TOTAL UBIC": 31, "UBIC INV": 31, "UBIC ACERT": 31, "OBSERV": 0, "UBIC VACIAS": 0, "ERI": 1.0}, {"FECHA": "2026-05-02", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 54, "ERI": 0.9444444444444444}, {"FECHA": "2026-05-05", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 124, "UBIC ACERT": 121, "OBSERV": 3, "UBIC VACIAS": 164, "ERI": 0.9758064516129032}, {"FECHA": "2026-05-02", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 14, "UBIC ACERT": 13, "OBSERV": 1, "UBIC VACIAS": 22, "ERI": 0.9285714285714286}, {"FECHA": "2026-05-16", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 368, "UBIC ACERT": 367, "OBSERV": 1, "UBIC VACIAS": 64, "ERI": 0.9972826086956522}, {"FECHA": "2026-05-22", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 54, "ERI": 0.9444444444444444}, {"FECHA": "2026-05-22", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 15, "UBIC ACERT": 15, "OBSERV": 0, "UBIC VACIAS": 21, "ERI": 1.0}, {"FECHA": "2026-05-26", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1205, "UBIC ACERT": 1202, "OBSERV": 3, "UBIC VACIAS": 235, "ERI": 0.9975103734439834}, {"FECHA": "2026-06-01", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-06-01", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 13, "UBIC ACERT": 12, "OBSERV": 1, "UBIC VACIAS": 23, "ERI": 0.9230769230769232}, {"FECHA": "2026-06-02", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 18, "ERI": 0.9444444444444444}, {"FECHA": "2026-06-02", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 144, "UBIC INV": 80, "UBIC ACERT": 80, "OBSERV": 0, "UBIC VACIAS": 64, "ERI": 1.0}, {"FECHA": "2026-06-09", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 407, "UBIC ACERT": 404, "OBSERV": 3, "UBIC VACIAS": 457, "ERI": 0.9926289926289926}, {"FECHA": "2026-06-12", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 314, "UBIC ACERT": 310, "OBSERV": 4, "UBIC VACIAS": 118, "ERI": 0.9872611464968152}, {"FECHA": "2026-06-15", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 76, "UBIC ACERT": 76, "OBSERV": 0, "UBIC VACIAS": 152, "ERI": 1.0}, {"FECHA": "2026-06-16", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1136, "UBIC ACERT": 1133, "OBSERV": 3, "UBIC VACIAS": 304, "ERI": 0.9973591549295776}, {"FECHA": "2026-06-18", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1284, "UBIC ACERT": 1282, "OBSERV": 2, "UBIC VACIAS": 156, "ERI": 0.998442367601246}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 18, "ERI": 0.9444444444444444}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 16, "UBIC ACERT": 16, "OBSERV": 0, "UBIC VACIAS": 20, "ERI": 1.0}, {"FECHA": "2026-06-25", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 832, "UBIC ACERT": 831, "OBSERV": 1, "UBIC VACIAS": 32, "ERI": 0.9987980769230768}, {"FECHA": "2026-06-27", "TIPO DE MAT": "Restringido", "TOTAL UBIC": 31, "UBIC INV": 31, "UBIC ACERT": 30, "OBSERV": 1, "UBIC VACIAS": 0, "ERI": 0.967741935483871}];
+        // Datos iniciales vacíos (solo se llena mediante la nube)
+        let rawData = [];
 
         let trendChart = null;
         let occupancyChart = null;
@@ -393,9 +388,6 @@
         document.addEventListener('DOMContentLoaded', () => {
             // Inicializar con la descarga automática desde Google Sheets al cargar la web
             fetchGoogleSheetData();
-            
-            // Listener para carga manual por si se requiere offline
-            document.getElementById('excelFile').addEventListener('change', handleFile, false);
         });
 
         // Modifica el estado del indicador visual de conexión
@@ -419,13 +411,13 @@
                 `;
                 label.textContent = text;
                 label.className = "text-xs font-bold text-emerald-400 mt-0.5";
-            } else { // Fallback u Offline
+            } else { // Error o desconectado
                 ind.className = "relative flex h-3 w-3";
                 ind.innerHTML = `
-                    <span class="relative inline-flex rounded-full h-3 w-3 bg-slate-500"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-rose-500"></span>
                 `;
                 label.textContent = text;
-                label.className = "text-xs font-bold text-slate-400 mt-0.5";
+                label.className = "text-xs font-bold text-rose-500 mt-0.5";
             }
         }
 
@@ -450,21 +442,23 @@
                 
                 const worksheet = workbook.Sheets[sheetName];
                 let json = XLSX.utils.sheet_to_json(worksheet, {defval: 0});
+                let processedData = [];
                 
                 // Procesador de limpieza de cabeceras en la pestaña DATA
                 if (json.length > 0 && !json[0].hasOwnProperty('FECHA') && !json[0].hasOwnProperty('TIPO DE MAT')) {
                     json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
                     let headerIndex = -1;
                     for(let i=0; i<json.length; i++) {
-                        if(json[i] && (json[i].includes('FECHA') || json[i].includes('TIPO DE MAT'))) {
+                        const rowStr = json[i].map(c => String(c).toUpperCase().trim());
+                        if(rowStr.includes('FECHA') || rowStr.includes('TIPO DE MAT')) {
                             headerIndex = i;
                             break;
                         }
                     }
                     if (headerIndex !== -1) {
-                        const headers = json[headerIndex];
+                        const headers = json[headerIndex].map(h => String(h).trim().toUpperCase());
                         const rows = json.slice(headerIndex + 1);
-                        json = rows.map(r => {
+                        processedData = rows.map(r => {
                             let obj = {};
                             headers.forEach((h, idx) => {
                                 if(h) obj[h] = r[idx] !== undefined ? r[idx] : 0;
@@ -472,34 +466,56 @@
                             return obj;
                         });
                     }
+                } else {
+                    // Normalizar cabeceras a mayúsculas por si acaso
+                    processedData = json.map(row => {
+                        let obj = {};
+                        for (let key in row) {
+                            obj[key.trim().toUpperCase()] = row[key];
+                        }
+                        return obj;
+                    });
                 }
 
-                const cleanData = json.filter(row => row['FECHA'] && row['TIPO DE MAT']);
+                const cleanData = processedData.filter(row => row['FECHA'] && row['TIPO DE MAT']);
                 if (cleanData.length === 0) {
-                    throw new Error("La pestaña 'DATA' no contiene registros válidos.");
+                    throw new Error("La pestaña 'DATA' no contiene registros válidos (faltan columnas FECHA o TIPO DE MAT).");
                 }
 
                 // Actualizar rawData global y recargar dashboard
-                rawData = cleanData.map(row => ({
-                    'FECHA': String(row['FECHA']),
-                    'TIPO DE MAT': String(row['TIPO DE MAT']),
-                    'TOTAL UBIC': Number(row['TOTAL UBIC'] || 0),
-                    'UBIC INV': Number(row['UBIC INV'] || 0),
-                    'UBIC ACERT': Number(row['UBIC ACERT'] || 0),
-                    'OBSERV': Number(row['OBSERV'] || 0),
-                    'UBIC VACIAS': Number(row['UBIC VACIAS'] || 0),
-                    'ERI': Number(row['ERI'] || (row['UBIC INV'] ? row['UBIC ACERT']/row['UBIC INV'] : 0))
-                }));
+                rawData = cleanData.map(row => {
+                    // Corrección para fechas que Excel/Sheets convierte a número de serie (ej: 45120)
+                    let fechaVal = row['FECHA'];
+                    if (typeof fechaVal === 'number') {
+                        const excelEpoch = new Date(Date.UTC(1899, 11, 30));
+                        const dateObj = new Date(excelEpoch.getTime() + fechaVal * 86400000);
+                        fechaVal = dateObj.toISOString().split('T')[0];
+                    } else {
+                        fechaVal = String(fechaVal).trim();
+                    }
+
+                    return {
+                        'FECHA': fechaVal,
+                        'TIPO DE MAT': String(row['TIPO DE MAT']),
+                        'TOTAL UBIC': Number(row['TOTAL UBIC'] || 0),
+                        'UBIC INV': Number(row['UBIC INV'] || 0),
+                        'UBIC ACERT': Number(row['UBIC ACERT'] || 0),
+                        'OBSERV': Number(row['OBSERV'] || 0),
+                        'UBIC VACIAS': Number(row['UBIC VACIAS'] || 0),
+                        'ERI': Number(row['ERI'] || (row['UBIC INV'] ? row['UBIC ACERT']/row['UBIC INV'] : 0))
+                    };
+                });
 
                 updateConnectionBadge('success', 'Sheets Nube Activo');
                 initDashboard(rawData);
                 showToast("Sincronizado con éxito desde la pestaña DATA.", "🚀", "Éxito Conectado");
 
             } catch (err) {
-                console.warn("No se pudo conectar con Google Sheets (pestaña DATA): ", err.message);
-                updateConnectionBadge('fallback', 'Modo Respaldo Offline');
-                initDashboard(rawData); // Inicializar con el fallback local preestablecido
-                showToast("Fallo de conexión o pestaña 'DATA' ausente. Usando base de datos local.", "⚠️", "Soporte de Respaldo");
+                console.warn("Error con Google Sheets: ", err.message);
+                updateConnectionBadge('error', 'Error de Conexión');
+                showToast(err.message, "❌", "Fallo de Sincronización");
+                // Inicializar vacío si falla y no hay datos previos
+                if (rawData.length === 0) initDashboard([]);
             }
         }
 
@@ -537,79 +553,6 @@
             const monthNum = parts[1];
             const monthName = MONTH_MAP[monthNum] || 'N/A';
             return { year, month: monthName, monthNum };
-        }
-
-        // Manejador manual de archivos locales priorizando también la pestaña 'DATA'
-        function handleFile(e) {
-            const files = e.target.files;
-            if (!files || files.length === 0) return;
-            const file = files[0];
-            const reader = new FileReader();
-
-            reader.onload = function(e) {
-                try {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, {type: 'array'});
-                    
-                    // Prioriza buscar la pestaña DATA; si no existe, hace un fallback inteligente a la primera
-                    let sheetName = workbook.SheetNames.find(name => name.trim().toUpperCase() === 'DATA');
-                    if (!sheetName) {
-                        sheetName = workbook.SheetNames[0];
-                        showToast("Pestaña 'DATA' no encontrada en archivo local. Usando primera pestaña disponible.", "ℹ️", "Información");
-                    }
-                    
-                    const worksheet = workbook.Sheets[sheetName];
-                    let json = XLSX.utils.sheet_to_json(worksheet, {defval: 0});
-                    
-                    if (json.length > 0 && !json[0].hasOwnProperty('FECHA') && !json[0].hasOwnProperty('TIPO DE MAT')) {
-                        json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
-                        let headerIndex = -1;
-                        for(let i=0; i<json.length; i++) {
-                            if(json[i] && (json[i].includes('FECHA') || json[i].includes('TIPO DE MAT'))) {
-                                headerIndex = i;
-                                break;
-                            }
-                        }
-                        if (headerIndex === -1) {
-                            showToast("No se encontró la cabecera 'FECHA' o 'TIPO DE MAT' en el archivo.");
-                            return;
-                        }
-                        const headers = json[headerIndex];
-                        const rows = json.slice(headerIndex + 1);
-                        json = rows.map(r => {
-                            let obj = {};
-                            headers.forEach((h, idx) => {
-                                if(h) obj[h] = r[idx] !== undefined ? r[idx] : 0;
-                            });
-                            return obj;
-                        });
-                    }
-
-                    const cleanData = json.filter(row => row['FECHA'] && row['TIPO DE MAT']);
-                    if (cleanData.length === 0) {
-                        showToast("No se encontraron registros válidos con columnas 'FECHA' y 'TIPO DE MAT'. Verifique la estructura.");
-                        return;
-                    }
-
-                    rawData = cleanData.map(row => ({
-                        'FECHA': String(row['FECHA']),
-                        'TIPO DE MAT': String(row['TIPO DE MAT']),
-                        'TOTAL UBIC': Number(row['TOTAL UBIC'] || 0),
-                        'UBIC INV': Number(row['UBIC INV'] || 0),
-                        'UBIC ACERT': Number(row['UBIC ACERT'] || 0),
-                        'OBSERV': Number(row['OBSERV'] || 0),
-                        'UBIC VACIAS': Number(row['UBIC VACIAS'] || 0),
-                        'ERI': Number(row['ERI'] || (row['UBIC INV'] ? row['UBIC ACERT']/row['UBIC INV'] : 0))
-                    }));
-
-                    updateConnectionBadge('fallback', 'Datos Manuales Cargados');
-                    initDashboard(rawData);
-                    showToast(`Archivo local cargado de forma manual (Pestaña: ${sheetName}).`, "📂", "Carga Manual");
-                } catch(err) {
-                    showToast("Error al decodificar el Excel local. Compruebe la estructura.");
-                }
-            };
-            reader.readAsArrayBuffer(file);
         }
 
         // Componente de Dropdown Multi-Selección Premium

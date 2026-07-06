@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Ejecutivo de Control de Inventarios y ERI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Custom scrollbar styling for multi-select containers */
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 5px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- NOTIFICATION TOAST -->
+    <div id="errorToast" class="fixed bottom-5 right-5 z-50 hidden bg-indigo-600 text-white px-5 py-4 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform translate-y-10 opacity-0">
+        <span id="toastIcon" class="text-lg">ℹ️</span>
+        <div class="flex-1">
+            <h4 id="toastTitle" class="font-bold text-xs">Estado de Sincronización</h4>
+            <p id="toastMessage" class="text-[11px] text-indigo-100 mt-0.5">Procesando conexión con Google Sheets...</p>
+        </div>
+        <button onclick="hideToast()" class="text-indigo-200 hover:text-white font-bold text-base ml-2 cursor-pointer">&times;</button>
+    </div>
+
+    <!-- TOP BANNER & NAVBAR -->
+    <header class="bg-slate-900 text-white shadow-xl border-b border-slate-700">
+        <div class="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                    📊 REGISTRO DE INVENTARIO (ERI)
+                </h1>
+            </div>
+            
+            <!-- PANEL DE CONTROL EN TIEMPO REAL -->
+            <div class="bg-slate-800 p-3 rounded-xl border border-slate-700 w-full md:w-auto flex flex-col sm:flex-row items-center gap-4">
+                
+                <!-- Indicador de estado de conexión Google Sheets -->
+                <div class="flex items-center gap-2.5 bg-slate-855 px-3 py-2 rounded-lg border border-slate-700 w-full sm:w-auto">
+                    <span id="statusIndicator" class="relative flex h-3 w-3">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+                    </span>
+                    <div class="text-left">
+                        <p class="text-[10px] text-slate-400 font-semibold leading-none">ORIGEN DE DATOS</p>
+                        <p id="statusLabel" class="text-xs font-bold text-amber-400 mt-0.5">Conectando nube...</p>
+                    </div>
+                </div>
+
+                <!-- Controles para actualizar -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <!-- Botón Forzar Actualización Sheets -->
+                    <button id="btnSyncSheets" onclick="fetchGoogleSheetData()" class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-white font-medium text-xs py-2 px-3 rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 border border-slate-600">
+                        🔄 Sincronizar
+                    </button>
+                    <!-- Cargador Manual backup -->
+                    <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs py-2 px-3 rounded-lg shadow-xs transition flex items-center justify-center gap-1.5 border border-indigo-500">
+                        📂 Cargar Local
+                        <input type="file" id="excelFile" class="hidden" accept=".xlsx, .xls, .csv">
+                    </label>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8">
+        
+        <!-- FILTERS & SELECTORS CON OPCIÓN MULTI-SELECT -->
+        <section class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full lg:w-auto flex-1">
+                
+                <!-- MULTI-SELECT: TIPO DE MATERIAL CON BUSCADOR -->
+                <div class="relative flex flex-col" id="materialDropdownContainer">
+                    <label class="text-xs font-semibold text-slate-500 mb-1">Filtrar por Tipo de Material</label>
+                    <button id="materialDropdownBtn" type="button" class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg p-2.5 flex justify-between items-center focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+                        <span id="materialDropdownLabel" class="truncate font-medium text-slate-700">📦 Cargando materiales...</span>
+                        <svg class="w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <!-- Panel desplegable -->
+                    <div id="materialDropdownMenu" class="hidden absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-3 max-h-80 flex flex-col gap-2">
+                        <!-- Buscador -->
+                        <input type="text" id="materialSearch" placeholder="🔍 Buscar tipo de material..." class="w-full p-2 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <!-- Acciones rápidas -->
+                        <div class="flex justify-between text-[11px] text-indigo-600 font-semibold border-b border-slate-100 pb-1.5">
+                            <button type="button" id="materialSelectAll" class="hover:underline cursor-pointer">Seleccionar Todos</button>
+                            <button type="button" id="materialDeselectAll" class="hover:underline text-slate-500 cursor-pointer">Limpiar</button>
+                        </div>
+                        <!-- Listado de Checkboxes -->
+                        <div id="materialCheckboxList" class="overflow-y-auto flex-1 flex flex-col gap-1 max-h-44 scrollbar-thin">
+                            <!-- Items dinámicos -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MULTI-SELECT: AÑOS -->
+                <div class="relative flex flex-col" id="yearDropdownContainer">
+                    <label class="text-xs font-semibold text-slate-500 mb-1">Filtrar por Año</label>
+                    <button id="yearDropdownBtn" type="button" class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg p-2.5 flex justify-between items-center focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+                        <span id="yearDropdownLabel" class="truncate font-medium text-slate-700">📅 Cargando años...</span>
+                        <svg class="w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <!-- Panel desplegable -->
+                    <div id="yearDropdownMenu" class="hidden absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-3 max-h-80 flex flex-col gap-2">
+                        <!-- Acciones rápidas -->
+                        <div class="flex justify-between text-[11px] text-indigo-600 font-semibold border-b border-slate-100 pb-1.5">
+                            <button type="button" id="yearSelectAll" class="hover:underline cursor-pointer">Seleccionar Todos</button>
+                            <button type="button" id="yearDeselectAll" class="hover:underline text-slate-500 cursor-pointer">Limpiar</button>
+                        </div>
+                        <!-- Listado de Checkboxes -->
+                        <div id="yearCheckboxList" class="overflow-y-auto flex-1 flex flex-col gap-1 max-h-44 scrollbar-thin">
+                            <!-- Items dinámicos -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MULTI-SELECT: MESES -->
+                <div class="relative flex flex-col" id="monthDropdownContainer">
+                    <label class="text-xs font-semibold text-slate-500 mb-1">Filtrar por Mes</label>
+                    <button id="monthDropdownBtn" type="button" class="w-full bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg p-2.5 flex justify-between items-center focus:ring-2 focus:ring-indigo-500 focus:outline-none transition">
+                        <span id="monthDropdownLabel" class="truncate font-medium text-slate-700">📆 Cargando meses...</span>
+                        <svg class="w-4 h-4 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </button>
+                    <!-- Panel desplegable -->
+                    <div id="monthDropdownMenu" class="hidden absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg z-50 p-3 max-h-80 flex flex-col gap-2">
+                        <!-- Acciones rápidas -->
+                        <div class="flex justify-between text-[11px] text-indigo-600 font-semibold border-b border-slate-100 pb-1.5">
+                            <button type="button" id="monthSelectAll" class="hover:underline cursor-pointer">Seleccionar Todos</button>
+                            <button type="button" id="monthDeselectAll" class="hover:underline text-slate-500 cursor-pointer">Limpiar</button>
+                        </div>
+                        <!-- Listado de Checkboxes -->
+                        <div id="monthCheckboxList" class="overflow-y-auto flex-1 flex flex-col gap-1 max-h-44 scrollbar-thin">
+                            <!-- Items dinámicos -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="flex items-center justify-end w-full lg:w-auto self-end lg:self-center">
+                <span id="recordCount" class="text-xs font-semibold text-slate-600 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl border border-indigo-100">
+                    Mostrando: 0 registros
+                </span>
+            </div>
+        </section>
+
+        <!-- KPI CARDS SUMMARY BLOCK -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+            <!-- CARD 1: ERI GLOBAL -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">ERI Global (Exactitud)</p>
+                        <h3 id="kpiEriGlobal" class="text-3xl font-extrabold text-slate-900 mt-1">0.00%</h3>
+                    </div>
+                    <div class="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                        🎯
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div id="kpiEriProgress" class="bg-emerald-500 h-2 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5 flex justify-between">
+                        <span>Meta Mínima: 98.0%</span>
+                        <span id="kpiEriStatus" class="font-bold text-emerald-600">Óptimo</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- CARD 2: TOTAL OBSERVACIONES -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Observaciones / Errores</p>
+                        <h3 id="kpiObservaciones" class="text-3xl font-extrabold text-slate-900 mt-1">0</h3>
+                    </div>
+                    <div class="p-2 rounded-lg bg-rose-50 text-rose-600">
+                        ⚠️
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <p class="text-[11px] text-slate-500">
+                        Tasa de Error: <span id="kpiPorcentajeError" class="font-bold text-rose-600">0.00%</span> del inventariado total.
+                    </p>
+                </div>
+            </div>
+
+            <!-- CARD 3: VOLUMETRUM DE UBICACIONES -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ubicaciones Inventariadas</p>
+                        <h3 id="kpiUbicacionesInv" class="text-3xl font-extrabold text-indigo-900 mt-1">0</h3>
+                    </div>
+                    <div class="p-2 rounded-lg bg-indigo-50 text-indigo-600">
+                        📦
+                    </div>
+                </div>
+                <div class="mt-4 text-xs text-slate-500">
+                    Acertadas: <span id="kpiUbicacionesAcert" class="font-semibold text-slate-800">0</span>
+                </div>
+            </div>
+
+            <!-- CARD 4: OCUPACIÓN Y VACÍAS -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 flex flex-col justify-between">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ubicaciones Vacías</p>
+                        <h3 id="kpiUbicacionesVacias" class="text-3xl font-extrabold text-amber-900 mt-1">0</h3>
+                    </div>
+                    <div class="p-2 rounded-lg bg-amber-50 text-amber-600">
+                        🔲
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="w-full bg-slate-100 rounded-full h-2">
+                        <div id="kpiVaciasProgress" class="bg-amber-500 h-2 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5 flex justify-between">
+                        <span>% Vacías: <span id="kpiPorcentajeVacias" class="font-bold">0.0%</span></span>
+                        <span>Utilización: <span id="kpiPorcentajeOcupacion" class="font-bold text-indigo-600">0.0%</span></span>
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAIN CHART GRID (TREND & COMPOSITION) -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <!-- TENDENCIA HISTÓRICA DEL ERI Y OBSERVACIONES -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100 lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900">Evolución Temporal del ERI y Errores</h4>
+                        <p class="text-xs text-slate-500">Línea de tendencia histórica mensual y volumen de observaciones</p>
+                    </div>
+                </div>
+                <div class="h-72">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- UTILIZACIÓN CARD (DONA) -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+                <div class="mb-4">
+                    <h4 class="text-sm font-bold text-slate-900">Estructura de Almacenamiento</h4>
+                    <p class="text-xs text-slate-500">Ubicaciones ocupadas vs. vacías</p>
+                </div>
+                <div class="h-60 flex items-center justify-center">
+                    <canvas id="occupancyChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECONDARY CHART GRID (MATERIAL PERFORMANCE) -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- BARRAS POR TIPO DE MATERIAL -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+                <div class="mb-4">
+                    <h4 class="text-sm font-bold text-slate-900">Exactitud (ERI) por Tipo de Material</h4>
+                    <p class="text-xs text-slate-500">Comparativa del ERI logrado frente al volumen analizado (Organizado alfabéticamente)</p>
+                </div>
+                <div class="h-80">
+                    <canvas id="materialChart"></canvas>
+                </div>
+            </div>
+
+            <!-- OBSERVACIONES POR TIPO DE MATERIAL -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+                <div class="mb-4">
+                    <h4 class="text-sm font-bold text-slate-900">Concentración de Observaciones / Fallas</h4>
+                    <p class="text-xs text-slate-500">Distribución de errores absolutos por categoría de material (Organizado alfabéticamente)</p>
+                </div>
+                <div class="h-80">
+                    <canvas id="errorsChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- RANKINGS & PERFORMANCE DIAGNOSIS -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- TOP 10 MEJORES -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+                <h4 class="text-sm font-bold text-slate-900 mb-3 text-emerald-700 flex items-center gap-1">
+                    🟢 Top 10 Materiales / Bloques con Mejor ERI
+                </h4>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-100">
+                            <tr>
+                                <th class="p-2">Material / Descripción</th>
+                                <th class="p-2 text-right">Ubic. Inv</th>
+                                <th class="p-2 text-right">Ubic. Acert</th>
+                                <th class="p-2 text-right">ERI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topBestTable" class="divide-y divide-slate-100 text-slate-700">
+                            <!-- Inyectado dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TOP 10 PEORES / ERRORES -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+                <h4 class="text-sm font-bold text-slate-900 mb-3 text-rose-700 flex items-center gap-1">
+                    🔴 Top 10 Materiales / Bloques con Mayor Error
+                </h4>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-600 uppercase font-semibold border-b border-slate-100">
+                            <tr>
+                                <th class="p-2">Material / Descripción</th>
+                                <th class="p-2 text-right">Observaciones</th>
+                                <th class="p-2 text-right">Error %</th>
+                                <th class="p-2 text-right">ERI</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topWorstTable" class="divide-y divide-slate-100 text-slate-700">
+                            <!-- Inyectado dinámicamente -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER STAMP -->
+    <footer class="max-w-7xl mx-auto px-4 py-6 text-center text-xs text-slate-400 border-t border-slate-200 mt-12">
+        Dashboard Ejecutivo de Calidad Logística • Impulsado por Tailwind CSS & Chart.js • Soporta actualizaciones ilimitadas offline.
+    </footer>
+
+    <!-- LOGIC AND DATA PROCESSOR -->
+    <script>
+        // Enlace publicado en formato Excel desde tu Google Drive Sheets
+        const GOOGLE_SHEETS_XLSX_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSKpEq2Wr4ch4y4tbn0n5yyCgQyrm8QWNIveIpeAzC1eUmlleEzgAwK7fAEsgmolg/pub?output=xlsx";
+
+        // Datos locales de respaldo (offline-fallback) en caso de que falle la conexión cloud
+        let rawData = [{"FECHA": "2025-08-30", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 96, "UBIC INV": 96, "UBIC ACERT": 86, "OBSERV": 10, "UBIC VACIAS": 0, "ERI": 0.8958333333333333}, {"FECHA": "2025-09-30", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 234, "UBIC INV": 234, "UBIC ACERT": 180, "OBSERV": 54, "UBIC VACIAS": 0, "ERI": 0.7692307692307692}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 297, "UBIC ACERT": 292, "OBSERV": 5, "UBIC VACIAS": 135, "ERI": 0.9831649831649832}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Incidencias", "TOTAL UBIC": 247, "UBIC INV": 247, "UBIC ACERT": 221, "OBSERV": 26, "UBIC VACIAS": 0, "ERI": 0.894736842105263}, {"FECHA": "2025-10-31", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 52, "UBIC ACERT": 51, "OBSERV": 1, "UBIC VACIAS": 176, "ERI": 0.9807692307692308}, {"FECHA": "2025-11-11", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 17, "UBIC ACERT": 15, "OBSERV": 2, "UBIC VACIAS": 19, "ERI": 0.8823529411764705}, {"FECHA": "2025-11-15", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 472, "UBIC ACERT": 467, "OBSERV": 5, "UBIC VACIAS": 392, "ERI": 0.989406779661017}, {"FECHA": "2025-11-18", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 50, "UBIC ACERT": 49, "OBSERV": 1, "UBIC VACIAS": 178, "ERI": 0.98}, {"FECHA": "2025-11-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 42, "UBIC ACERT": 41, "OBSERV": 1, "UBIC VACIAS": 30, "ERI": 0.976190476190476}, {"FECHA": "2025-11-27", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1052, "UBIC ACERT": 1047, "OBSERV": 5, "UBIC VACIAS": 388, "ERI": 0.9952471482889734}, {"FECHA": "2025-11-28", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1207, "UBIC ACERT": 1202, "OBSERV": 5, "UBIC VACIAS": 233, "ERI": 0.995857497928749}, {"FECHA": "2025-12-02", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 222, "UBIC ACERT": 219, "OBSERV": 3, "UBIC VACIAS": 66, "ERI": 0.9864864864864864}, {"FECHA": "2025-12-03", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 267, "UBIC ACERT": 261, "OBSERV": 6, "UBIC VACIAS": 165, "ERI": 0.9775280898876404}, {"FECHA": "2025-12-04", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 656, "UBIC ACERT": 654, "OBSERV": 2, "UBIC VACIAS": 208, "ERI": 0.9969512195121952}, {"FECHA": "2025-12-04", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 47, "UBIC ACERT": 46, "OBSERV": 1, "UBIC VACIAS": 181, "ERI": 0.9787234042553192}, {"FECHA": "2025-12-06", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 31, "OBSERV": 5, "UBIC VACIAS": 0, "ERI": 0.861111111111111}, {"FECHA": "2026-01-05", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 691, "UBIC ACERT": 686, "OBSERV": 5, "UBIC VACIAS": 173, "ERI": 0.9927641099855282}, {"FECHA": "2026-01-05", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1003, "UBIC ACERT": 994, "OBSERV": 9, "UBIC VACIAS": 437, "ERI": 0.9910269192422732}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 276, "UBIC ACERT": 273, "OBSERV": 3, "UBIC VACIAS": 156, "ERI": 0.9891304347826086}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 107, "UBIC ACERT": 107, "OBSERV": 0, "UBIC VACIAS": 121, "ERI": 1.0}, {"FECHA": "2026-01-06", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 24, "OBSERV": 12, "UBIC VACIAS": 0, "ERI": 0.6666666666666666}, {"FECHA": "2026-01-08", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 275, "UBIC ACERT": 271, "OBSERV": 4, "UBIC VACIAS": 13, "ERI": 0.9854545454545454}, {"FECHA": "2026-01-20", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 250, "UBIC ACERT": 247, "OBSERV": 3, "UBIC VACIAS": 182, "ERI": 0.988}, {"FECHA": "2026-01-26", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-01-26", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 70, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9722222222222222}, {"FECHA": "2026-02-02", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 33, "OBSERV": 3, "UBIC VACIAS": 0, "ERI": 0.9166666666666666}, {"FECHA": "2026-02-02", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 70, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9722222222222222}, {"FECHA": "2026-02-03", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 948, "UBIC ACERT": 946, "OBSERV": 2, "UBIC VACIAS": 492, "ERI": 0.9978902953586498}, {"FECHA": "2026-02-03", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1199, "UBIC ACERT": 1199, "OBSERV": 0, "UBIC VACIAS": 241, "ERI": 1.0}, {"FECHA": "2026-02-18", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 315, "UBIC ACERT": 309, "OBSERV": 6, "UBIC VACIAS": 117, "ERI": 0.9809523809523808}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 68, "OBSERV": 4, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 32, "UBIC ACERT": 30, "OBSERV": 2, "UBIC VACIAS": 4, "ERI": 0.9375}, {"FECHA": "2026-02-20", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 107, "UBIC ACERT": 106, "OBSERV": 1, "UBIC VACIAS": 121, "ERI": 0.9906542056074766}, {"FECHA": "2026-02-26", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1101, "UBIC ACERT": 1091, "OBSERV": 10, "UBIC VACIAS": 339, "ERI": 0.9909173478655768}, {"FECHA": "2026-02-26", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1273, "UBIC ACERT": 1271, "OBSERV": 2, "UBIC VACIAS": 167, "ERI": 0.9984289080911232}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 36, "UBIC ACERT": 34, "OBSERV": 2, "UBIC VACIAS": 0, "ERI": 0.9444444444444444}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 72, "UBIC ACERT": 72, "OBSERV": 0, "UBIC VACIAS": 0, "ERI": 1.0}, {"FECHA": "2026-03-11", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 32, "UBIC ACERT": 32, "OBSERV": 0, "UBIC VACIAS": 4, "ERI": 1.0}, {"FECHA": "2026-03-12", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 568, "UBIC ACERT": 566, "OBSERV": 2, "UBIC VACIAS": 296, "ERI": 0.9964788732394366}, {"FECHA": "2026-03-19", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1107, "UBIC ACERT": 1105, "OBSERV": 2, "UBIC VACIAS": 333, "ERI": 0.998193315266486}, {"FECHA": "2026-03-21", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1222, "UBIC ACERT": 1221, "OBSERV": 1, "UBIC VACIAS": 218, "ERI": 0.9991816693944352}, {"FECHA": "2026-04-18", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 483, "UBIC ACERT": 483, "OBSERV": 0, "UBIC VACIAS": 381, "ERI": 1.0}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 15, "OBSERV": 3, "UBIC VACIAS": 18, "ERI": 0.8333333333333333}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 16, "UBIC ACERT": 16, "OBSERV": 0, "UBIC VACIAS": 20, "ERI": 1.0}, {"FECHA": "2026-04-20", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-04-27", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1055, "UBIC ACERT": 1051, "OBSERV": 4, "UBIC VACIAS": 385, "ERI": 0.9962085308056872}, {"FECHA": "2026-04-23", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1065, "UBIC ACERT": 1063, "OBSERV": 2, "UBIC VACIAS": 375, "ERI": 0.9981220657276996}, {"FECHA": "2026-05-06", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 245, "UBIC ACERT": 245, "OBSERV": 0, "UBIC VACIAS": 187, "ERI": 1.0}, {"FECHA": "2026-05-06", "TIPO DE MAT": "Bebidas", "TOTAL UBIC": 31, "UBIC INV": 31, "UBIC ACERT": 31, "OBSERV": 0, "UBIC VACIAS": 0, "ERI": 1.0}, {"FECHA": "2026-05-02", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 54, "ERI": 0.9444444444444444}, {"FECHA": "2026-05-05", "TIPO DE MAT": "Insumos Varios (BLOQUE C)", "TOTAL UBIC": 288, "UBIC INV": 124, "UBIC ACERT": 121, "OBSERV": 3, "UBIC VACIAS": 164, "ERI": 0.9758064516129032}, {"FECHA": "2026-05-02", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 14, "UBIC ACERT": 13, "OBSERV": 1, "UBIC VACIAS": 22, "ERI": 0.9285714285714286}, {"FECHA": "2026-05-16", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 368, "UBIC ACERT": 367, "OBSERV": 1, "UBIC VACIAS": 64, "ERI": 0.9972826086956522}, {"FECHA": "2026-05-22", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 54, "ERI": 0.9444444444444444}, {"FECHA": "2026-05-22", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 15, "UBIC ACERT": 15, "OBSERV": 0, "UBIC VACIAS": 21, "ERI": 1.0}, {"FECHA": "2026-05-26", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1205, "UBIC ACERT": 1202, "OBSERV": 3, "UBIC VACIAS": 235, "ERI": 0.9975103734439834}, {"FECHA": "2026-06-01", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-06-01", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 13, "UBIC ACERT": 12, "OBSERV": 1, "UBIC VACIAS": 23, "ERI": 0.9230769230769232}, {"FECHA": "2026-06-02", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 18, "ERI": 0.9444444444444444}, {"FECHA": "2026-06-02", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 144, "UBIC INV": 80, "UBIC ACERT": 80, "OBSERV": 0, "UBIC VACIAS": 64, "ERI": 1.0}, {"FECHA": "2026-06-09", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 407, "UBIC ACERT": 404, "OBSERV": 3, "UBIC VACIAS": 457, "ERI": 0.9926289926289926}, {"FECHA": "2026-06-12", "TIPO DE MAT": "Alimentos", "TOTAL UBIC": 432, "UBIC INV": 314, "UBIC ACERT": 310, "OBSERV": 4, "UBIC VACIAS": 118, "ERI": 0.9872611464968152}, {"FECHA": "2026-06-15", "TIPO DE MAT": "Inflamables", "TOTAL UBIC": 228, "UBIC INV": 76, "UBIC ACERT": 76, "OBSERV": 0, "UBIC VACIAS": 152, "ERI": 1.0}, {"FECHA": "2026-06-16", "TIPO DE MAT": "insumos Varios (BLOQUE B)", "TOTAL UBIC": 1440, "UBIC INV": 1136, "UBIC ACERT": 1133, "OBSERV": 3, "UBIC VACIAS": 304, "ERI": 0.9973591549295776}, {"FECHA": "2026-06-18", "TIPO DE MAT": "Insumos Varios (BLOQUE A)", "TOTAL UBIC": 1440, "UBIC INV": 1284, "UBIC ACERT": 1282, "OBSERV": 2, "UBIC VACIAS": 156, "ERI": 0.998442367601246}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Volumen Insumos Varios", "TOTAL UBIC": 36, "UBIC INV": 18, "UBIC ACERT": 17, "OBSERV": 1, "UBIC VACIAS": 18, "ERI": 0.9444444444444444}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Solido Voluminoso", "TOTAL UBIC": 72, "UBIC INV": 36, "UBIC ACERT": 35, "OBSERV": 1, "UBIC VACIAS": 36, "ERI": 0.9722222222222222}, {"FECHA": "2026-06-23", "TIPO DE MAT": "Bebidas Frio", "TOTAL UBIC": 36, "UBIC INV": 16, "UBIC ACERT": 16, "OBSERV": 0, "UBIC VACIAS": 20, "ERI": 1.0}, {"FECHA": "2026-06-25", "TIPO DE MAT": "Higiene", "TOTAL UBIC": 864, "UBIC INV": 832, "UBIC ACERT": 831, "OBSERV": 1, "UBIC VACIAS": 32, "ERI": 0.9987980769230768}, {"FECHA": "2026-06-27", "TIPO DE MAT": "Restringido", "TOTAL UBIC": 31, "UBIC INV": 31, "UBIC ACERT": 30, "OBSERV": 1, "UBIC VACIAS": 0, "ERI": 0.967741935483871}];
+
+        let trendChart = null;
+        let occupancyChart = null;
+        let materialChart = null;
+        let errorsChart = null;
+
+        // Estado del filtro global (Multi-select)
+        let selectedMaterials = [];
+        let selectedYears = [];
+        let selectedMonths = [];
+
+        let availableMaterials = [];
+        let availableYears = [];
+        let availableMonths = [];
+
+        // Diccionario de equivalencia de meses
+        const MONTH_MAP = {
+            "01": "Enero", "02": "Febrero", "03": "Marzo", "04": "Abril", "05": "Mayo", "06": "Junio",
+            "07": "Julio", "08": "Agosto", "09": "Septiembre", "10": "Octubre", "11": "Noviembre", "12": "Diciembre"
+        };
+        const SHORT_MONTHS = {
+            "01": "Ene", "02": "Feb", "03": "Mar", "04": "Abr", "05": "May", "06": "Jun",
+            "07": "Jul", "08": "Ago", "09": "Sep", "10": "Oct", "11": "Nov", "12": "Dic"
+        };
+        const MONTH_INDEX = {
+            "Enero": 0, "Febrero": 1, "Marzo": 2, "Abril": 3, "Mayo": 4, "Junio": 5,
+            "Julio": 6, "Agosto": 7, "Septiembre": 8, "Octubre": 9, "Noviembre": 10, "Diciembre": 11
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Inicializar con la descarga automática desde Google Sheets al cargar la web
+            fetchGoogleSheetData();
+            
+            // Listener para carga manual por si se requiere offline
+            document.getElementById('excelFile').addEventListener('change', handleFile, false);
+        });
+
+        // Modifica el estado del indicador visual de conexión
+        function updateConnectionBadge(status, text) {
+            const ind = document.getElementById('statusIndicator');
+            const label = document.getElementById('statusLabel');
+            
+            if (status === 'syncing') {
+                ind.className = "relative flex h-3 w-3";
+                ind.innerHTML = `
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+                `;
+                label.textContent = text;
+                label.className = "text-xs font-bold text-amber-500 mt-0.5";
+            } else if (status === 'success') {
+                ind.className = "relative flex h-3 w-3";
+                ind.innerHTML = `
+                    <span class="animate-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                `;
+                label.textContent = text;
+                label.className = "text-xs font-bold text-emerald-400 mt-0.5";
+            } else { // Fallback u Offline
+                ind.className = "relative flex h-3 w-3";
+                ind.innerHTML = `
+                    <span class="relative inline-flex rounded-full h-3 w-3 bg-slate-500"></span>
+                `;
+                label.textContent = text;
+                label.className = "text-xs font-bold text-slate-400 mt-0.5";
+            }
+        }
+
+        // Descarga de datos asíncrona desde Google Sheets buscando estrictamente la pestaña 'DATA'
+        async function fetchGoogleSheetData() {
+            updateConnectionBadge('syncing', 'Descargando desde Sheets...');
+            
+            try {
+                const response = await fetch(GOOGLE_SHEETS_XLSX_URL);
+                if (!response.ok) {
+                    throw new Error("Respuesta de red no satisfactoria.");
+                }
+                const arrayBuffer = await response.arrayBuffer();
+                const data = new Uint8Array(arrayBuffer);
+                const workbook = XLSX.read(data, {type: 'array'});
+                
+                // Buscar estrictamente la pestaña 'DATA' de forma insensible a mayúsculas/minúsculas y espacios
+                const sheetName = workbook.SheetNames.find(name => name.trim().toUpperCase() === 'DATA');
+                if (!sheetName) {
+                    throw new Error("No se encontró la pestaña con el nombre 'DATA' en el documento de Google Sheets.");
+                }
+                
+                const worksheet = workbook.Sheets[sheetName];
+                let json = XLSX.utils.sheet_to_json(worksheet, {defval: 0});
+                
+                // Procesador de limpieza de cabeceras en la pestaña DATA
+                if (json.length > 0 && !json[0].hasOwnProperty('FECHA') && !json[0].hasOwnProperty('TIPO DE MAT')) {
+                    json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                    let headerIndex = -1;
+                    for(let i=0; i<json.length; i++) {
+                        if(json[i] && (json[i].includes('FECHA') || json[i].includes('TIPO DE MAT'))) {
+                            headerIndex = i;
+                            break;
+                        }
+                    }
+                    if (headerIndex !== -1) {
+                        const headers = json[headerIndex];
+                        const rows = json.slice(headerIndex + 1);
+                        json = rows.map(r => {
+                            let obj = {};
+                            headers.forEach((h, idx) => {
+                                if(h) obj[h] = r[idx] !== undefined ? r[idx] : 0;
+                            });
+                            return obj;
+                        });
+                    }
+                }
+
+                const cleanData = json.filter(row => row['FECHA'] && row['TIPO DE MAT']);
+                if (cleanData.length === 0) {
+                    throw new Error("La pestaña 'DATA' no contiene registros válidos.");
+                }
+
+                // Actualizar rawData global y recargar dashboard
+                rawData = cleanData.map(row => ({
+                    'FECHA': String(row['FECHA']),
+                    'TIPO DE MAT': String(row['TIPO DE MAT']),
+                    'TOTAL UBIC': Number(row['TOTAL UBIC'] || 0),
+                    'UBIC INV': Number(row['UBIC INV'] || 0),
+                    'UBIC ACERT': Number(row['UBIC ACERT'] || 0),
+                    'OBSERV': Number(row['OBSERV'] || 0),
+                    'UBIC VACIAS': Number(row['UBIC VACIAS'] || 0),
+                    'ERI': Number(row['ERI'] || (row['UBIC INV'] ? row['UBIC ACERT']/row['UBIC INV'] : 0))
+                }));
+
+                updateConnectionBadge('success', 'Sheets Nube Activo');
+                initDashboard(rawData);
+                showToast("Sincronizado con éxito desde la pestaña DATA.", "🚀", "Éxito Conectado");
+
+            } catch (err) {
+                console.warn("No se pudo conectar con Google Sheets (pestaña DATA): ", err.message);
+                updateConnectionBadge('fallback', 'Modo Respaldo Offline');
+                initDashboard(rawData); // Inicializar con el fallback local preestablecido
+                showToast("Fallo de conexión o pestaña 'DATA' ausente. Usando base de datos local.", "⚠️", "Soporte de Respaldo");
+            }
+        }
+
+        // Toast de notificación moderno
+        function showToast(message, icon = "⚠️", title = "Mensaje") {
+            const toast = document.getElementById('errorToast');
+            document.getElementById('toastIcon').innerText = icon;
+            document.getElementById('toastTitle').innerText = title;
+            document.getElementById('toastMessage').innerText = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+            
+            // Autocerrar en 5 segundos
+            setTimeout(hideToast, 5000);
+        }
+
+        function hideToast() {
+            const toast = document.getElementById('errorToast');
+            if (toast) {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        // Parseo seguro de fecha
+        function parseDateInfo(dateStr) {
+            if (!dateStr || typeof dateStr !== 'string') return { year: 'N/A', month: 'N/A', monthNum: '00' };
+            const parts = dateStr.split('-');
+            if (parts.length < 2) return { year: 'N/A', month: 'N/A', monthNum: '00' };
+            const year = parts[0];
+            const monthNum = parts[1];
+            const monthName = MONTH_MAP[monthNum] || 'N/A';
+            return { year, month: monthName, monthNum };
+        }
+
+        // Manejador manual de archivos locales priorizando también la pestaña 'DATA'
+        function handleFile(e) {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+            const file = files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    
+                    // Prioriza buscar la pestaña DATA; si no existe, hace un fallback inteligente a la primera
+                    let sheetName = workbook.SheetNames.find(name => name.trim().toUpperCase() === 'DATA');
+                    if (!sheetName) {
+                        sheetName = workbook.SheetNames[0];
+                        showToast("Pestaña 'DATA' no encontrada en archivo local. Usando primera pestaña disponible.", "ℹ️", "Información");
+                    }
+                    
+                    const worksheet = workbook.Sheets[sheetName];
+                    let json = XLSX.utils.sheet_to_json(worksheet, {defval: 0});
+                    
+                    if (json.length > 0 && !json[0].hasOwnProperty('FECHA') && !json[0].hasOwnProperty('TIPO DE MAT')) {
+                        json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                        let headerIndex = -1;
+                        for(let i=0; i<json.length; i++) {
+                            if(json[i] && (json[i].includes('FECHA') || json[i].includes('TIPO DE MAT'))) {
+                                headerIndex = i;
+                                break;
+                            }
+                        }
+                        if (headerIndex === -1) {
+                            showToast("No se encontró la cabecera 'FECHA' o 'TIPO DE MAT' en el archivo.");
+                            return;
+                        }
+                        const headers = json[headerIndex];
+                        const rows = json.slice(headerIndex + 1);
+                        json = rows.map(r => {
+                            let obj = {};
+                            headers.forEach((h, idx) => {
+                                if(h) obj[h] = r[idx] !== undefined ? r[idx] : 0;
+                            });
+                            return obj;
+                        });
+                    }
+
+                    const cleanData = json.filter(row => row['FECHA'] && row['TIPO DE MAT']);
+                    if (cleanData.length === 0) {
+                        showToast("No se encontraron registros válidos con columnas 'FECHA' y 'TIPO DE MAT'. Verifique la estructura.");
+                        return;
+                    }
+
+                    rawData = cleanData.map(row => ({
+                        'FECHA': String(row['FECHA']),
+                        'TIPO DE MAT': String(row['TIPO DE MAT']),
+                        'TOTAL UBIC': Number(row['TOTAL UBIC'] || 0),
+                        'UBIC INV': Number(row['UBIC INV'] || 0),
+                        'UBIC ACERT': Number(row['UBIC ACERT'] || 0),
+                        'OBSERV': Number(row['OBSERV'] || 0),
+                        'UBIC VACIAS': Number(row['UBIC VACIAS'] || 0),
+                        'ERI': Number(row['ERI'] || (row['UBIC INV'] ? row['UBIC ACERT']/row['UBIC INV'] : 0))
+                    }));
+
+                    updateConnectionBadge('fallback', 'Datos Manuales Cargados');
+                    initDashboard(rawData);
+                    showToast(`Archivo local cargado de forma manual (Pestaña: ${sheetName}).`, "📂", "Carga Manual");
+                } catch(err) {
+                    showToast("Error al decodificar el Excel local. Compruebe la estructura.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Componente de Dropdown Multi-Selección Premium
+        function setupMultiDropdown({
+            containerId,
+            btnId,
+            labelId,
+            menuId,
+            searchId,
+            selectAllId,
+            deselectAllId,
+            listId,
+            options,
+            selectedArray,
+            emojiPrefix,
+            hasSearch = false,
+            onSelectionChange
+        }) {
+            const listContainer = document.getElementById(listId);
+            const searchInput = hasSearch ? document.getElementById(searchId) : null;
+
+            function renderOptions(filterText = "") {
+                listContainer.innerHTML = "";
+                const filtered = options.filter(opt => 
+                    opt.toLowerCase().includes(filterText.toLowerCase())
+                );
+
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `<div class="p-3 text-slate-400 italic text-[11px] text-center">No hay resultados</div>`;
+                    return;
+                }
+
+                filtered.forEach(opt => {
+                    const isChecked = selectedArray.includes(opt);
+                    
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = "flex items-center gap-2 px-2.5 py-1.5 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors duration-100";
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = "checkbox";
+                    checkbox.checked = isChecked;
+                    checkbox.className = "rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4 border-slate-300 pointer-events-none";
+
+                    const span = document.createElement('span');
+                    span.className = "text-slate-700 text-xs select-none flex-1 truncate font-medium";
+                    span.textContent = opt;
+
+                    itemDiv.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const exists = selectedArray.includes(opt);
+                        if (exists) {
+                            const idx = selectedArray.indexOf(opt);
+                            selectedArray.splice(idx, 1);
+                            checkbox.checked = false;
+                        } else {
+                            selectedArray.push(opt);
+                            checkbox.checked = true;
+                        }
+                        updateLabel();
+                        onSelectionChange();
+                    });
+
+                    itemDiv.appendChild(checkbox);
+                    itemDiv.appendChild(span);
+                    listContainer.appendChild(itemDiv);
+                });
+            }
+
+            function updateLabel() {
+                const labelEl = document.getElementById(labelId);
+                if (selectedArray.length === 0) {
+                    labelEl.textContent = "Ninguno seleccionado";
+                    labelEl.className = "truncate font-semibold text-rose-500";
+                } else if (selectedArray.length === options.length) {
+                    labelEl.textContent = `${emojiPrefix} Todos (${options.length})`;
+                    labelEl.className = "truncate font-semibold text-slate-800";
+                } else if (selectedArray.length <= 2) {
+                    labelEl.textContent = selectedArray.join(', ');
+                    labelEl.className = "truncate font-semibold text-indigo-600";
+                } else {
+                    labelEl.textContent = `${selectedArray.length} de ${options.length} selec.`;
+                    labelEl.className = "truncate font-semibold text-indigo-600";
+                }
+            }
+
+            // Buscador dinámico si aplica
+            if (searchInput) {
+                searchInput.value = "";
+                searchInput.addEventListener('input', (e) => {
+                    renderOptions(e.target.value);
+                });
+            }
+
+            // Acción Seleccionar Todos
+            document.getElementById(selectAllId).onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                selectedArray.length = 0;
+                selectedArray.push(...options);
+                renderOptions(searchInput ? searchInput.value : "");
+                updateLabel();
+                onSelectionChange();
+            };
+
+            // Acción Deseleccionar / Limpiar Todos
+            document.getElementById(deselectAllId).onclick = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                selectedArray.length = 0;
+                renderOptions(searchInput ? searchInput.value : "");
+                updateLabel();
+                onSelectionChange();
+            };
+
+            renderOptions();
+            updateLabel();
+        }
+
+        // Inicializador del Dashboard y Extracción de Atributos Únicos
+        function initDashboard(data) {
+            // 1. Obtener materiales únicos ordenados alfabéticamente
+            availableMaterials = [...new Set(data.map(item => item['TIPO DE MAT']))].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+            
+            // 2. Analizar y obtener años y meses únicos
+            const parsedDates = data.map(item => parseDateInfo(item['FECHA']));
+            
+            availableYears = [...new Set(parsedDates.map(d => d.year))].filter(y => y !== 'N/A').sort((a,b) => Number(a) - Number(b));
+            
+            const monthNames = [...new Set(parsedDates.map(d => d.month))].filter(m => m !== 'N/A');
+            availableMonths = monthNames.sort((a,b) => MONTH_INDEX[a] - MONTH_INDEX[b]);
+
+            // Por defecto, todo seleccionado
+            selectedMaterials = [...availableMaterials];
+            selectedYears = [...availableYears];
+            selectedMonths = [...availableMonths];
+
+            // Inicializar cada uno de los filtros múltiples
+            setupMultiDropdown({
+                containerId: 'materialDropdownContainer',
+                btnId: 'materialDropdownBtn',
+                labelId: 'materialDropdownLabel',
+                menuId: 'materialDropdownMenu',
+                searchId: 'materialSearch',
+                selectAllId: 'materialSelectAll',
+                deselectAllId: 'materialDeselectAll',
+                listId: 'materialCheckboxList',
+                options: availableMaterials,
+                selectedArray: selectedMaterials,
+                emojiPrefix: "📦",
+                hasSearch: true,
+                onSelectionChange: filterAndRender
+            });
+
+            setupMultiDropdown({
+                containerId: 'yearDropdownContainer',
+                btnId: 'yearDropdownBtn',
+                labelId: 'yearDropdownLabel',
+                menuId: 'yearDropdownMenu',
+                selectAllId: 'yearSelectAll',
+                deselectAllId: 'yearDeselectAll',
+                listId: 'yearCheckboxList',
+                options: availableYears,
+                selectedArray: selectedYears,
+                emojiPrefix: "📅",
+                hasSearch: false,
+                onSelectionChange: filterAndRender
+            });
+
+            setupMultiDropdown({
+                containerId: 'monthDropdownContainer',
+                btnId: 'monthDropdownBtn',
+                labelId: 'monthDropdownLabel',
+                menuId: 'monthDropdownMenu',
+                selectAllId: 'monthSelectAll',
+                deselectAllId: 'monthDeselectAll',
+                listId: 'monthCheckboxList',
+                options: availableMonths,
+                selectedArray: selectedMonths,
+                emojiPrefix: "📆",
+                hasSearch: false,
+                onSelectionChange: filterAndRender
+            });
+
+            filterAndRender();
+        }
+
+        // Controlador Global para Cierre de Dropdowns al hacer click fuera
+        document.addEventListener('click', (e) => {
+            const dropdowns = [
+                { container: 'materialDropdownContainer', menu: 'materialDropdownMenu' },
+                { container: 'yearDropdownContainer', menu: 'yearDropdownMenu' },
+                { container: 'monthDropdownContainer', menu: 'monthDropdownMenu' }
+            ];
+
+            dropdowns.forEach(dd => {
+                const containerEl = document.getElementById(dd.container);
+                const menuEl = document.getElementById(dd.menu);
+                if (!containerEl || !menuEl) return;
+
+                if (containerEl.contains(e.target)) {
+                    // Si hizo click en el botón disparador principal, alternamos la visualización
+                    const btnEl = containerEl.querySelector('button[id$="Btn"]');
+                    if (btnEl && btnEl.contains(e.target)) {
+                        menuEl.classList.toggle('hidden');
+                        
+                        // Ocultamos los otros dropdowns para evitar solapamientos
+                        dropdowns.forEach(other => {
+                            if (other.container !== dd.container) {
+                                const otherMenu = document.getElementById(other.menu);
+                                if (otherMenu) otherMenu.classList.add('hidden');
+                            }
+                        });
+                    }
+                } else {
+                    // Si hizo click fuera, ocultamos este panel
+                    menuEl.classList.add('hidden');
+                }
+            });
+        });
+
+        // Filtrado de Datos
+        function filterAndRender() {
+            const filtered = rawData.filter(item => {
+                const dateInfo = parseDateInfo(item['FECHA']);
+                const matchMat = selectedMaterials.includes(item['TIPO DE MAT']);
+                const matchYear = selectedYears.includes(dateInfo.year);
+                const matchMonth = selectedMonths.includes(dateInfo.month);
+                return matchMat && matchYear && matchMonth;
+            });
+
+            document.getElementById('recordCount').innerText = `Mostrando: ${filtered.length} registros`;
+
+            calculateKPIs(filtered);
+            renderCharts(filtered);
+            renderRankings(filtered);
+        }
+
+        function calculateKPIs(data) {
+            if(data.length === 0) {
+                document.getElementById('kpiEriGlobal').innerText = '0.00%';
+                document.getElementById('kpiEriProgress').style.width = '0%';
+                document.getElementById('kpiObservaciones').innerText = '0';
+                document.getElementById('kpiPorcentajeError').innerText = '0.00%';
+                document.getElementById('kpiUbicacionesInv').innerText = '0';
+                document.getElementById('kpiUbicacionesAcert').innerText = '0';
+                document.getElementById('kpiUbicacionesVacias').innerText = '0';
+                document.getElementById('kpiPorcentajeVacias').innerText = '0.0%';
+                document.getElementById('kpiPorcentajeOcupacion').innerText = '0.0%';
+                document.getElementById('kpiVaciasProgress').style.width = '0%';
+                
+                const statusEl = document.getElementById('kpiEriStatus');
+                statusEl.innerText = 'Sin Datos';
+                statusEl.className = 'font-bold text-slate-400';
+                return;
+            }
+
+            let totalUbic = 0, ubicInv = 0, ubicAcert = 0, observ = 0, vacias = 0;
+            data.forEach(item => {
+                totalUbic += item['TOTAL UBIC'];
+                ubicInv += item['UBIC INV'];
+                ubicAcert += item['UBIC ACERT'];
+                observ += item['OBSERV'];
+                vacias += item['UBIC VACIAS'];
+            });
+
+            const eriGlobal = ubicInv > 0 ? (ubicAcert / ubicInv) * 100 : 0;
+            const pctError = ubicInv > 0 ? (observ / ubicInv) * 100 : 0;
+            const pctVacias = totalUbic > 0 ? (vacias / totalUbic) * 100 : 0;
+            const pctOcupacion = 100 - pctVacias;
+
+            document.getElementById('kpiEriGlobal').innerText = `${eriGlobal.toFixed(2)}%`;
+            document.getElementById('kpiEriProgress').style.width = `${eriGlobal}%`;
+            
+            const statusEl = document.getElementById('kpiEriStatus');
+            if(eriGlobal >= 98) {
+                statusEl.innerText = 'Óptimo';
+                statusEl.className = 'font-bold text-emerald-600';
+            } else if(eriGlobal >= 95) {
+                statusEl.innerText = 'Aceptable';
+                statusEl.className = 'font-bold text-amber-600';
+            } else {
+                statusEl.innerText = 'Crítico';
+                statusEl.className = 'font-bold text-rose-600';
+            }
+
+            document.getElementById('kpiObservaciones').innerText = observ.toLocaleString();
+            document.getElementById('kpiPorcentajeError').innerText = `${pctError.toFixed(2)}%`;
+            document.getElementById('kpiUbicacionesInv').innerText = ubicInv.toLocaleString();
+            document.getElementById('kpiUbicacionesAcert').innerText = ubicAcert.toLocaleString();
+            document.getElementById('kpiUbicacionesVacias').innerText = vacias.toLocaleString();
+            document.getElementById('kpiPorcentajeVacias').innerText = `${pctVacias.toFixed(1)}%`;
+            document.getElementById('kpiPorcentajeOcupacion').innerText = `${pctOcupacion.toFixed(1)}%`;
+            document.getElementById('kpiVaciasProgress').style.width = `${pctOcupacion}%`;
+        }
+
+        function getMonthStr(dateStr) {
+            if(!dateStr) return 'N/A';
+            if(dateStr.includes('-')) return dateStr.substring(0, 7);
+            return dateStr;
+        }
+
+        // Formatea la cabecera mensual (Ej: "2025-08" -> "Ago 2025")
+        function formatMonthLabel(ymStr) {
+            const parts = ymStr.split('-');
+            if(parts.length < 2) return ymStr;
+            const monthCode = parts[1];
+            return `${SHORT_MONTHS[monthCode] || monthCode} ${parts[0]}`;
+        }
+
+        function renderCharts(data) {
+            if(trendChart) trendChart.destroy();
+            if(occupancyChart) occupancyChart.destroy();
+            if(materialChart) materialChart.destroy();
+            if(errorsChart) errorsChart.destroy();
+
+            if(data.length === 0) return;
+
+            // Histórico temporal continuo por año-mes
+            const monthlyData = {};
+            data.forEach(item => {
+                const m = getMonthStr(item['FECHA']);
+                if(!monthlyData[m]) monthlyData[m] = { inv: 0, acert: 0, obs: 0 };
+                monthlyData[m].inv += item['UBIC INV'];
+                monthlyData[m].acert += item['UBIC ACERT'];
+                monthlyData[m].obs += item['OBSERV'];
+            });
+
+            const sortedMonths = Object.keys(monthlyData).sort();
+            const trendEri = sortedMonths.map(m => monthlyData[m].inv > 0 ? (monthlyData[m].acert / monthlyData[m].inv) * 100 : 0);
+            const trendObs = sortedMonths.map(m => monthlyData[m].obs);
+            const formattedLabels = sortedMonths.map(m => formatMonthLabel(m));
+
+            const ctxTrend = document.getElementById('trendChart').getContext('2d');
+            trendChart = new Chart(ctxTrend, {
+                type: 'bar',
+                data: {
+                    labels: formattedLabels,
+                    datasets: [
+                        {
+                            label: 'Observaciones (Cant.)',
+                            data: trendObs,
+                            backgroundColor: 'rgba(244, 63, 94, 0.25)',
+                            borderColor: 'rgba(244, 63, 94, 1)',
+                            borderWidth: 1.5,
+                            yAxisID: 'yObs'
+                        },
+                        {
+                            label: 'ERI (%)',
+                            data: trendEri,
+                            type: 'line',
+                            borderColor: '#4f46e5',
+                            backgroundColor: '#4f46e5',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            tension: 0.1,
+                            yAxisID: 'yEri'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+                        yEri: {
+                            type: 'linear',
+                            position: 'left',
+                            min: 50,
+                            max: 100,
+                            ticks: { callback: v => v + '%' }
+                        },
+                        yObs: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+
+            let totalUbic = 0, totalVacias = 0;
+            data.forEach(item => { totalUbic += item['TOTAL UBIC']; totalVacias += item['UBIC VACIAS']; });
+            const totalOcupadas = totalUbic - totalVacias;
+
+            const ctxOcc = document.getElementById('occupancyChart').getContext('2d');
+            occupancyChart = new Chart(ctxOcc, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Ubicaciones Ocupadas', 'Ubicaciones Vacías'],
+                    datasets: [{
+                        data: [totalOcupadas, totalVacias],
+                        backgroundColor: ['#4f46e5', '#f59e0b'],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+                    cutout: '65%'
+                }
+            });
+
+            // Agrupación de datos por Tipo de Material
+            const matData = {};
+            data.forEach(item => {
+                const mat = item['TIPO DE MAT'];
+                if(!matData[mat]) matData[mat] = { inv: 0, acert: 0, obs: 0 };
+                matData[mat].inv += item['UBIC INV'];
+                matData[mat].acert += item['UBIC ACERT'];
+                matData[mat].obs += item['OBSERV'];
+            });
+
+            // ORDENAR ALFABÉTICAMENTE LOS TIPOS DE MATERIALES PARA LOS GRÁFICOS E INDICADORES
+            const materialsLabels = Object.keys(matData).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+            const matEriValues = materialsLabels.map(m => matData[m].inv > 0 ? (matData[m].acert / matData[m].inv) * 100 : 0);
+            const matObsValues = materialsLabels.map(m => matData[m].obs);
+
+            const ctxMat = document.getElementById('materialChart').getContext('2d');
+            materialChart = new Chart(ctxMat, {
+                type: 'bar',
+                data: {
+                    labels: materialsLabels,
+                    datasets: [{
+                        label: 'ERI % por Categoría',
+                        data: matEriValues,
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { x: { min: 50, max: 100, ticks: { callback: v => v + '%' } } }
+                }
+            });
+
+            const ctxErr = document.getElementById('errorsChart').getContext('2d');
+            errorsChart = new Chart(ctxErr, {
+                type: 'bar',
+                data: {
+                    labels: materialsLabels,
+                    datasets: [{
+                        label: 'Cantidad de Observaciones',
+                        data: matObsValues,
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderRankings(data) {
+            const sortedBest = [...data].sort((a, b) => b['ERI'] - a['ERI'] || b['UBIC INV'] - a['UBIC INV']).slice(0, 10);
+            const sortedWorst = [...data].sort((a, b) => b['OBSERV'] - a['OBSERV']).slice(0, 10);
+
+            const bestTbody = document.getElementById('topBestTable');
+            bestTbody.innerHTML = '';
+            sortedBest.forEach(item => {
+                bestTbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-2 font-medium text-slate-900">${item['TIPO DE MAT']} <span class="text-[10px] text-slate-400">(${item['FECHA']})</span></td>
+                        <td class="p-2 text-right">${item['UBIC INV'].toLocaleString()}</td>
+                        <td class="p-2 text-right">${item['UBIC ACERT'].toLocaleString()}</td>
+                        <td class="p-2 text-right font-bold text-emerald-600">${(item['ERI'] * 100).toFixed(2)}%</td>
+                    </tr>
+                `;
+            });
+
+            const worstTbody = document.getElementById('topWorstTable');
+            worstTbody.innerHTML = '';
+            sortedWorst.forEach(item => {
+                const errPct = item['UBIC INV'] > 0 ? (item['OBSERV'] / item['UBIC INV']) * 100 : 0;
+                worstTbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-2 font-medium text-slate-900">${item['TIPO DE MAT']} <span class="text-[10px] text-slate-400">(${item['FECHA']})</span></td>
+                        <td class="p-2 text-right font-semibold text-rose-600">${item['OBSERV'].toLocaleString()}</td>
+                        <td class="p-2 text-right">${errPct.toFixed(1)}%</td>
+                        <td class="p-2 text-right font-bold text-slate-600">${(item['ERI'] * 100).toFixed(2)}%</td>
+                    </tr>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
